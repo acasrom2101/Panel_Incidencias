@@ -1,0 +1,389 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow">
+  <div class="container">
+    <span class="navbar-brand">Panel Manager</span>
+    <div class="navbar-nav w-100 d-flex justify-content-between align-items-center">
+      <div class="d-flex">
+        <a class="nav-link" [class.active]="vistaActual === 'lista'" (click)="cambiarVista('lista')" style="cursor:pointer">Incidencias</a>
+        <a class="nav-link" [class.active]="vistaActual === 'stats'" (click)="cambiarVista('stats')" style="cursor:pointer">Estadísticas (KPIs)</a>
+      </div>
+      <button class="btn btn-success btn-sm ms-auto" data-bs-toggle="modal" data-bs-target="#modalCrear">
+        + Nueva Incidencia
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="container py-4">
+  
+  @if (vistaActual === 'lista') {
+    <h1 class="mb-4 text-center fw-bold text-secondary">Panel Unificado de Incidencias</h1>
+
+    <div class="card mb-4 shadow-sm border-0 bg-light">
+      <div class="card-body">
+        <div class="row g-3 align-items-center">
+          
+          <div class="col-12 col-lg-4">
+            <div class="input-group">
+              <span class="input-group-text bg-white border-end-0">🔍</span>
+              <input type="text" class="form-control border-start-0 ps-0" 
+                     placeholder="Buscar por ID, título o responsable..." 
+                     [(ngModel)]="textoBusqueda">
+            </div>
+          </div>
+
+          <div class="col-12 col-md-4 col-lg-3">
+            <div class="btn-group w-100 shadow-sm" role="group">
+              <input type="radio" class="btn-check" name="origen" id="origenAmbos" value="Todos" [(ngModel)]="filtroOrigen">
+              <label class="btn btn-outline-secondary" for="origenAmbos">Ambos</label>
+
+              <input type="radio" class="btn-check" name="origen" id="origenMantis" value="MantisBT" [(ngModel)]="filtroOrigen">
+              <label class="btn btn-outline-success" for="origenMantis">MantisBT</label>
+
+              <input type="radio" class="btn-check" name="origen" id="origenRedmine" value="Redmine" [(ngModel)]="filtroOrigen">
+              <label class="btn btn-outline-danger" for="origenRedmine">Redmine</label>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-4 col-lg-2">
+            <select class="form-select text-secondary" [(ngModel)]="filtroEstado">
+              <option value="Todos">Todos los Estados</option>
+              @for (estado of estadosUnicos; track estado) {
+                <option [value]="estado">{{ estado }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="col-12 col-md-4 col-lg-3">
+            <select class="form-select text-secondary" [(ngModel)]="filtroPrioridad">
+              <option value="Todos">Todas las Prioridades</option>
+              @for (prioridad of prioridadesUnicas; track prioridad) {
+                <option [value]="prioridad">{{ prioridad }}</option>
+              }
+            </select>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    @if (mensajeStatus !== 'Éxito' && incidencias.length === 0) {
+      <div class="alert alert-info text-center shadow-sm" role="alert">
+        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+        {{ mensajeStatus }}
+      </div>
+    }
+
+    <div class="row g-4">
+      @for (incidencia of incidenciasFiltradas; track incidencia.id_original) {
+        
+        <div class="col-12 col-md-6 col-lg-4">
+          
+          <div class="card h-100 shadow-sm border-0 bg-light">
+            <div class="card-header bg-white border-bottom-0 d-flex justify-content-between align-items-center pt-3 pb-0">
+              <span class="badge rounded-pill" 
+                    [class.text-bg-success]="incidencia.origen === 'MantisBT'" 
+                    [class.text-bg-danger]="incidencia.origen === 'Redmine'">
+                {{ incidencia.origen }}
+              </span>
+              <span class="small fw-bold" 
+                    [style.color]="incidencia.prioridad === 'Urgent' || incidencia.prioridad === 'Alta' ? 'red' : 'gray'">
+                {{ incidencia.prioridad | uppercase }}
+              </span>
+            </div>
+
+            <div class="card-body">
+              <h5 class="card-title text-dark fs-6 mb-3">{{ incidencia.titulo }}</h5>
+              
+              <div class="d-flex flex-column gap-1">
+                <div class="small text-muted">
+                  👤 <span class="fw-medium text-dark">{{ incidencia.asignado }}</span>
+                </div>
+                <div class="small text-muted" style="font-size: 0.8rem;">
+                  📅 Actualizado: {{ incidencia.actualizado | date:'dd/MM/yyyy HH:mm' }}
+                </div>
+              </div>
+            </div>
+
+            <div class="card-footer bg-white border-top-0 pb-3">
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <span class="text-secondary small">#{{ incidencia.id_original }}</span>
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border">{{ incidencia.estado }}</span>
+              </div>
+              
+              <div class="row g-2">
+                <div class="col-6">
+                  <button class="btn btn-outline-secondary btn-sm w-100" 
+                          data-bs-toggle="modal" data-bs-target="#modalDetalles" 
+                          (click)="abrirDetalles(incidencia)">
+                    📄 Detalles
+                  </button>
+                </div>
+                <div class="col-6">
+                  <button class="btn btn-outline-warning btn-sm w-100 text-dark" 
+                          data-bs-toggle="modal" data-bs-target="#modalEditar" 
+                          (click)="abrirEdicion(incidencia)">
+                    ✏️ Editar
+                  </button>
+                </div>
+                <div class="col-6">
+                  <button class="btn btn-outline-success btn-sm w-100"
+                          (click)="marcarComoResuelta(incidencia)">
+                    ✔️ Resolver
+                  </button>
+                </div>
+                <div class="col-6">
+                  <a [href]="incidencia.enlace" target="_blank" class="btn btn-primary btn-sm w-100">
+                    Abrir ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      } @empty {
+        <div class="col-12">
+          <div class="alert alert-warning text-center shadow-sm" role="alert">
+            No hay incidencias que coincidan con los filtros actuales.
+          </div>
+        </div>
+      }
+    </div>
+
+    <p class="text-muted small text-center mt-4">
+      * Solo se muestran las incidencias que sigan abiertas o aquellas que han sido cerradas en los últimos 60 días.
+    </p>
+  }
+
+  @if (vistaActual === 'stats') {
+    <div class="row g-4 text-center">
+      <h2 class="mb-4 text-secondary fw-bold">Indicadores Clave de Rendimiento</h2>
+      
+      <div class="col-12 col-md-4">
+        <div class="card border-primary shadow-sm h-100">
+          <div class="card-body py-5">
+            <h5 class="text-muted mb-3">Nuevas (10 min)</h5>
+            <h2 class="display-3 text-primary fw-bold">{{ stats?.diez_minutos?.nuevas || 0 }}</h2>
+            <hr class="my-4">
+            <h6 class="text-secondary">Acumulado Global: <span class="fw-bold">{{ stats?.globales?.total_creadas || 0 }}</span></h6>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <div class="card border-danger shadow-sm h-100">
+          <div class="card-body py-5">
+            <h5 class="text-muted mb-3">Urgentes Activas</h5>
+            <h2 class="display-3 text-danger fw-bold">{{ stats?.diez_minutos?.urgentes || 0 }}</h2>
+            <hr class="my-4">
+            <h6 class="text-secondary">Atención Inmediata Requerida</h6>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-4">
+        <div class="card border-success shadow-sm h-100">
+          <div class="card-body py-5">
+            <h5 class="text-muted mb-3">Cerradas (10 min)</h5>
+            <h2 class="display-3 text-success fw-bold">{{ stats?.diez_minutos?.cerradas || 0 }}</h2>
+            <hr class="my-4">
+            <h6 class="text-secondary">Acumulado Global: <span class="fw-bold">{{ stats?.globales?.total_cerradas || 0 }}</span></h6>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  }
+</div>
+
+<div class="modal fade" id="modalDetalles" tabindex="-1" aria-labelledby="modalDetallesLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      
+      @if (incidenciaSeleccionada) {
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalDetallesLabel">
+            <span class="badge" 
+                  [class.text-bg-success]="incidenciaSeleccionada.origen === 'MantisBT'" 
+                  [class.text-bg-danger]="incidenciaSeleccionada.origen === 'Redmine'">
+              {{ incidenciaSeleccionada.origen }}
+            </span>
+            Detalles de Incidencia #{{ incidenciaSeleccionada.id_original }}
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        
+        <div class="modal-body">
+          <h4 class="mb-3">{{ incidenciaSeleccionada.titulo }}</h4>
+          
+          <div class="row bg-light p-3 rounded mb-4 shadow-sm mx-0">
+            <div class="col-sm-6 mb-2">
+              <small class="text-muted d-block">Asignado a</small>
+              <strong>{{ incidenciaSeleccionada.asignado }}</strong>
+            </div>
+            <div class="col-sm-6 mb-2">
+              <small class="text-muted d-block">Estado / Prioridad</small>
+              <strong>{{ incidenciaSeleccionada.estado }} ({{ incidenciaSeleccionada.prioridad }})</strong>
+            </div>
+            <div class="col-sm-6 mb-2">
+              <small class="text-muted d-block">Fecha Fin Objetivo</small>
+              <strong>{{ incidenciaSeleccionada.fecha_fin }}</strong>
+            </div>
+            <div class="col-sm-6 mb-2">
+              <small class="text-muted d-block">Tiempo Empleado</small>
+              <strong>{{ incidenciaSeleccionada.tiempo_empleado }} horas</strong>
+            </div>
+          </div>
+
+          <h6 class="border-bottom pb-2">Descripción</h6>
+          <p class="text-secondary" style="white-space: pre-wrap;">{{ incidenciaSeleccionada.descripcion }}</p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+          <a [href]="incidenciaSeleccionada.enlace" target="_blank" class="btn btn-primary">
+            Ir a {{ incidenciaSeleccionada.origen }}
+          </a>
+        </div>
+      }
+
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalCrear" tabindex="-1" aria-labelledby="modalCrearLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="modalCrearLabel">Crear Nueva Incidencia</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      
+      <div class="modal-body">
+        <form>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Sistema de Destino</label>
+              <select class="form-select" name="origen" [(ngModel)]="nuevaIncidencia.origen">
+                <option value="MantisBT">MantisBT</option>
+                <option value="Redmine">Redmine</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Prioridad</label>
+              <select class="form-select" name="prioridad" [(ngModel)]="nuevaIncidencia.prioridad">
+                <option value="Baja">Baja</option>
+                <option value="Normal">Normal</option>
+                <option value="Alta">Alta</option>
+                <option value="Urgente">Urgente</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Categoría</label>
+              <input type="text" class="form-control" name="categoria" [(ngModel)]="nuevaIncidencia.categoria" placeholder="Ej: General, Redes...">
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Visibilidad</label>
+              <select class="form-select" name="visibilidad" [(ngModel)]="nuevaIncidencia.visibilidad">
+                <option value="publica">Pública</option>
+                <option value="privada">Privada</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="mb-3">
+            <label class="form-label fw-bold">Título de la incidencia</label>
+            <input type="text" class="form-control" name="titulo" [(ngModel)]="nuevaIncidencia.titulo" placeholder="Ej: Falla el servidor de correo">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Descripción detallada</label>
+            <textarea class="form-control" name="descripcion" [(ngModel)]="nuevaIncidencia.descripcion" rows="4" placeholder="Explica el problema..."></textarea>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" [disabled]="creando">Cancelar</button>
+        <button type="button" class="btn btn-success" (click)="enviarNuevaIncidencia()" [disabled]="creando" data-bs-dismiss="modal">
+          @if (creando) {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            Creando...
+          } @else {
+            Crear Incidencia
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-labelledby="modalEditarLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title" id="modalEditarLabel">
+          Editar Incidencia #{{ incidenciaEdicion.id_original }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      
+      <div class="modal-body">
+        <form>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Estado</label>
+              <select class="form-select" name="estadoEdit" [(ngModel)]="incidenciaEdicion.estado">
+                <option value="Nueva">Nueva</option>
+                <option value="Asignada">Asignada</option>
+                <option value="Resuelta">Resuelta</option>
+                <option value="Cerrada">Cerrada</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Prioridad</label>
+              <select class="form-select" name="prioridadEdit" [(ngModel)]="incidenciaEdicion.prioridad">
+                <option value="Baja">Baja</option>
+                <option value="Normal">Normal</option>
+                <option value="Alta">Alta</option>
+                <option value="Urgente">Urgente</option>
+              </select>
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Categoría</label>
+              <input type="text" class="form-control" name="categoriaEdit" [(ngModel)]="incidenciaEdicion.categoria">
+            </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label fw-bold">Visibilidad</label>
+              <select class="form-select" name="visibilidadEdit" [(ngModel)]="incidenciaEdicion.visibilidad">
+                <option value="publica">Pública</option>
+                <option value="privada">Privada</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Título de la incidencia</label>
+            <input type="text" class="form-control" name="tituloEdit" [(ngModel)]="incidenciaEdicion.titulo">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Descripción detallada</label>
+            <textarea class="form-control" name="descripcionEdit" [(ngModel)]="incidenciaEdicion.descripcion" rows="5"></textarea>
+          </div>
+        </form>
+        <p class="text-muted small mb-0">* El origen ({{ incidenciaEdicion.origen }}) no se puede modificar.</p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" [disabled]="editando">Cancelar</button>
+        <button type="button" class="btn btn-warning" (click)="guardarEdicion()" [disabled]="editando" data-bs-dismiss="modal">
+          @if (editando) {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+            Guardando...
+          } @else {
+            Guardar Cambios
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
